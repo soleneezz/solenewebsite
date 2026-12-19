@@ -1,5 +1,5 @@
 // ดึงของใหม่จากเน็ตก่อน ถ้าเน็ตหลุดค่อยใช้ของที่เก็บไว้
-const CACHE = "solene-v7";
+const CACHE = "solene-v8";
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
