@@ -81,3 +81,9 @@ nav button{font-size:.75rem;color:var(--mute);border-radius:15px;padding:9px}nav
 .lb{position:fixed;inset:0;z-index:30;background:#1a0f22ee;overflow:auto;display:grid;place-items:center;-webkit-overflow-scrolling:touch}.lb img{max-width:100%;max-height:100vh;object-fit:contain;touch-action:pinch-zoom pan-x pan-y;user-select:none}.lb img.zoom{max-width:none;max-height:none;width:250%}
 .lbx{position:fixed;top:14px;right:14px;width:42px;height:42px;border-radius:50%;background:#fff;color:#333;font-size:1.1rem;z-index:2}.lbn{position:fixed;top:50%;translate:0 -50%;width:42px;height:42px;border-radius:50%;background:#ffffffcc;color:#333;font-size:1.6rem;z-index:2}.lbn.l{left:10px}.lbn.r{right:10px}.lbcount{position:fixed;bottom:18px;left:50%;translate:-50% 0;color:#fff;font-size:.85rem;z-index:2}
 .avatar.crop{width:140px;height:140px;margin:10px auto;cursor:grab;touch-action:none}.avatar.crop img{width:100%;height:100%;pointer-events:none}
+
+.price.big{font-size:1.45rem;display:block}.sec{margin:12px 0}.sec .chips{margin:6px 0}
+.buybar{position:sticky;bottom:78px;z-index:6;padding:6px 0}
+.sheet{position:fixed;inset:0;z-index:28}.sheetbg{position:absolute;inset:0;background:#2a1a3399}
+.sheetbox{position:absolute;left:50%;translate:-50% 0;bottom:0;width:min(520px,100%);max-height:88vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:16px 16px 22px;box-shadow:0 -8px 30px #0003}
+.sheetbox .thumb{width:76px;height:76px;flex:none}

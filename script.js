@@ -107,8 +107,8 @@ const DEFAULTS = {
   lowStock: 3, replyText: "ร้านได้รับออเดอร์ {เลข} ยอด {ยอด} แล้วน้า\nสถานะ: {สถานะ}\nขอบคุณที่อุดหนุนค่ะ ♡",
   statuses: ["รอตรวจสลิป", "รับเงินแล้ว", "กำลังเตรียมของ", "ส่งของแล้ว", "ยกเลิก"],
 };
-const SUPABASE_URL = 'https://gnlzwvaruvbmymwgrepc.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_MPfcBhE0duJoYVT-PnGhIg_wOvxTxjD';
+const SUPABASE_URL = "https://qeqmbfltmesarujgdnhh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_0Xiylx2hwfzh0vRfAOwo5A_CIa4bWr9";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const KEY = "solene-v1";
 let local = {};
@@ -337,7 +337,9 @@ const PAGES = {
         s.showSearch ? act("ค้นหา", '<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>', () => { search.hidden = !search.hidden; if (!search.hidden) search.querySelector("input").focus(); }) : null,
         act("รีวิวร้าน", '<path d="m12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2L6.4 20l1.3-6.2L3 9.500l6.3-.7z"/>', () => go("reviews")),
         act("ข้อมูลร้าน", '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.500 2.300c-.700.400-1 .900-1 1.700M12 17v.100"/>', () => go("info")),
+        act("บัญชีร้าน", '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.500h2"/>', () => go("accounts")),
         act("เช็กออเดอร์", '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="m9 13 2 2 4-4M9 4h6"/>', () => go("check")),
+        act("เจ้าของร้าน", '<rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', () => go("owner")),
         null),
       search,
       h("div", { className: "highs" }, db.highlights.map((x) => h("button", { type: "button", className: "high", onclick: () => story(x) },
@@ -349,8 +351,7 @@ const PAGES = {
       h("h2", { textContent: s.catTitle }),
       h("div", { className: s.catLayout === "scroll" ? "catrow" : "grid" + (s.columns === "3" ? " three" : "") }, h("button", { className: "tile glass", onclick: () => go("all") }, pic("", "heart"), h("b", { textContent: "สินค้าทั้งหมด" })), cats().filter((c) => c.show).map((c) =>
         h("button", { className: "tile glass", onclick: () => go("category", { id: c.id }) }, pic(c.image, c.art), h("b", { textContent: c.name })))),
-      s.policy ? h("div", { className: "card glass pre", textContent: s.policy }) : null,
-      h("p", { className: "center" }, btn("สำหรับเจ้าของร้าน", () => go("owner")))];
+      s.policy ? h("div", { className: "card glass pre", textContent: s.policy }) : null];
   },
   all() {
     let cat = page.cat || "all", q = page.s || "";
@@ -365,6 +366,9 @@ const PAGES = {
     const input = h("input", { type: "search", placeholder: "ค้นหาในสินค้าทั้งหมด", value: q, oninput: () => { q = input.value.trim(); page.s = q; try { history.replaceState(page, ""); } catch {} paint(); } });
     paint();
     return [h("h2", { textContent: "สินค้าทั้งหมด" }), h("div", { className: "card glass" }, input), chips, list];
+  },
+  accounts() {
+    return [back("home"), h("h2", { textContent: "บัญชีร้าน" }), payInfo(), qrCard(0)];
   },
   category() {
     const c = db.cats.find((x) => x.id === page.id);
@@ -384,52 +388,65 @@ const PAGES = {
     const real = imgs.filter(Boolean);
     slides.forEach((el, i) => { if (imgs[i]) { el.style.cursor = "zoom-in"; el.onclick = () => lightbox(real, real.indexOf(imgs[i])); } });
     const gallery = h("div", { className: "gallery" }, slides);
-    let chosen = null, qty = 1;
+    const live = p.options.filter((o) => !soldOut(o));
+    let chosen = live.length === 1 ? live[0] : null, qty = 1;
     const sel = {}, adds = new Set();
+    const prices = p.options.map((o) => Number(o.price) || 0), lo = Math.min(...prices), hi = Math.max(...prices);
+    const range = lo === hi ? baht(lo) : baht(lo) + " – " + baht(hi);
     const count = h("b", { textContent: "1" });
     const answer = h("textarea", { rows: 2, maxLength: 200, placeholder: p.ask || "" });
-    const add = btn("เลือกเรทราคาก่อนน้า", () => {
+    const priceBox = h("b", { className: "price big" }), note = h("div", { className: "mute pre" });
+    const close = () => { sheet.hidden = true; };
+    const add = btn("ใส่ตะกร้า", () => {
       const reply = p.ask ? answer.value.trim() : "";
       if (p.ask && p.askRequired && !reply) { answer.focus(); return toast("กรอก " + p.ask + " ก่อนน้า"); }
       const line = { pid: p.id, opt: chosen.id, qty, answer: reply, sel: { ...sel }, add: [...adds].sort() };
       const key = (l) => JSON.stringify([l.opt, l.answer || "", l.sel || {}, l.add || []]);
       const same = db.cart.find((l) => key(l) === key(line));
       if (same) same.qty = Math.min(99, same.qty + qty); else db.cart.push(line);
-      saveLocal(); badge(); toast("ใส่ตะกร้าแล้ว ♡");
+      saveLocal(); badge(); close(); toast("ใส่ตะกร้าแล้ว ♡");
     }, "pill wide");
-    add.disabled = true;
     const refresh = () => {
-      if (!chosen) { add.disabled = true; add.textContent = "เลือกเรทราคาก่อนน้า"; return; }
+      let unit = chosen ? Number(chosen.price) || 0 : 0;
+      if (chosen) {
+        for (const g of p.groups || []) unit += Number(g.choices.find((x) => x.id === sel[g.id])?.price) || 0;
+        for (const a of p.addons || []) if (adds.has(a.id)) unit += Number(a.price) || 0;
+      }
+      priceBox.textContent = chosen ? baht(unit) : range;
+      note.textContent = chosen ? [chosen.name, chosen.detail].filter(Boolean).join(" · ") : "เลือกเรทราคาก่อนน้า";
       const miss = (p.groups || []).find((g) => g.required !== false && !sel[g.id]);
-      if (miss) { add.disabled = true; add.textContent = "เลือก " + miss.title + " ก่อนน้า"; return; }
-      const r = priceLine(p, chosen, { sel, add: [...adds] });
-      add.disabled = !db.set.open || !r; add.textContent = db.set.open ? "+ ใส่ตะกร้า " + baht((r?.unit || 0) * qty) : "ร้านปิดรับออเดอร์";
+      add.disabled = !db.set.open || !chosen || !!miss;
+      add.textContent = !db.set.open ? "ร้านปิดรับออเดอร์" : !chosen ? "เลือกเรทราคาก่อนน้า" : miss ? "เลือก " + miss.title + " ก่อนน้า" : "ใส่ตะกร้า " + baht(unit * qty);
     };
-    const options = p.options.map((o) => {
-      const b = h("button", { type: "button", className: "opt", disabled: soldOut(o), ariaPressed: "false" },
-        h("span", {}, h("b", { textContent: o.name + (soldOut(o) ? " (หมด)" : "") }), h("div", { className: "mute", textContent: o.detail })),
-        h("span", { className: "price", textContent: baht(o.price) }));
-      b.onclick = () => { chosen = o; options.forEach((x) => x.setAttribute("aria-pressed", x === b)); refresh(); };
-      return b;
-    });
     const chip = (text, sub, on, onclick, off) => { const b = h("button", { type: "button", className: "chip", disabled: !!off, onclick: () => onclick(b) }, text, sub ? h("small", { textContent: " " + sub }) : null); b.setAttribute("aria-pressed", !!on); return b; };
+    const rate = h("div", { className: "chips" });
+    p.options.forEach((o) => rate.append(chip(o.name + (soldOut(o) ? " (หมด)" : ""), "", chosen === o, (b) => { chosen = o; [...rate.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); refresh(); }, soldOut(o))));
     const groups = (p.groups || []).map((g) => { const row = h("div", { className: "chips" });
       g.choices.forEach((ch) => row.append(chip(ch.name + (ch.out ? " (หมด)" : ""), Number(ch.price) ? (ch.price > 0 ? "+" : "") + baht(ch.price) : "", false, (b) => { sel[g.id] = ch.id; [...row.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); refresh(); }, ch.out)));
-      return h("div", { className: "box" }, h("b", { textContent: g.title }), h("span", { className: "mute", textContent: g.required === false ? " (เลือกหรือไม่เลือกก็ได้)" : " (ต้องเลือก)" }), row); });
-    const extra = (p.addons || []).length ? h("div", { className: "box" }, h("b", { textContent: "เพิ่มเติม" }), h("div", { className: "chips" }, p.addons.map((a) =>
-      chip((a.out ? "(หมด) " : "") + a.name, (Number(a.price) ? "+" + baht(a.price) : "") , false, (b) => { adds.has(a.id) ? adds.delete(a.id) : adds.add(a.id); b.setAttribute("aria-pressed", adds.has(a.id)); refresh(); }, a.out))),
+      return h("div", { className: "sec" }, h("b", { textContent: g.title }), h("span", { className: "mute", textContent: g.required === false ? " (ไม่บังคับ)" : "" }), row); });
+    const extra = (p.addons || []).length ? h("div", { className: "sec" }, h("b", { textContent: "เพิ่มเติม" }), h("div", { className: "chips" }, p.addons.map((a) =>
+      chip((a.out ? "(หมด) " : "") + a.name, Number(a.price) ? "+" + baht(a.price) : "", false, (b) => { adds.has(a.id) ? adds.delete(a.id) : adds.add(a.id); b.setAttribute("aria-pressed", adds.has(a.id)); refresh(); }, a.out))),
       p.addons.filter((a) => a.detail).map((a) => h("div", { className: "mute", textContent: `${a.name}: ${a.detail}` }))) : null;
     const step = (d) => { qty = Math.min(99, Math.max(1, qty + d)); count.textContent = qty; refresh(); };
+    const sheet = h("div", { className: "sheet", hidden: true }, h("div", { className: "sheetbg", onclick: close }),
+      h("div", { className: "sheetbox" },
+        h("div", { className: "row" }, cover(p, "thumb"), h("div", { className: "grow" }, priceBox, note), btn("✕", close, "ghost")),
+        h("div", { className: "sec" }, h("b", { textContent: "เลือกเรท" }), rate), groups, extra,
+        h("div", { className: "row" }, h("span", { className: "grow", textContent: "จำนวน" }), btn("−", () => step(-1)), count, btn("+", () => step(1))),
+        p.ask ? h("div", { className: "sec" }, h("label", {}, p.ask + (p.askRequired ? " (จำเป็น)" : " (ไม่บังคับ)"), answer)) : null,
+        add));
+    const open = () => { sheet.hidden = false; refresh(); };
+    refresh();
+    const allOut = p.options.every(soldOut);
     return [btn("‹ กลับ", () => (lastList && ["all", "results", "category"].includes(lastList.name) ? go(lastList.name, lastList) : go("category", { id: p.cat }))),
       h("div", { className: "card glass" }, gallery,
         imgs.length > 1 ? h("div", { className: "thumbs" }, imgs.map((src, i) =>
           h("button", { ariaLabel: "รูปที่ " + (i + 1), onclick: () => slides[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" }) }, pic(src, p.art, "thumb")))) : null,
         imgs[0] ? h("p", { className: "mute", textContent: "กดที่รูปเพื่อดูภาพเต็ม" }) : null,
-        h("h2", { textContent: p.name }), h("b", { textContent: "เลือกเรทราคา" }), options, groups, extra,
-        h("div", { className: "row" }, h("span", { className: "grow", textContent: "จำนวน" }), btn("−", () => step(-1)), count, btn("+", () => step(1))),
-        p.ask ? h("div", { className: "box" }, h("label", {}, p.ask + (p.askRequired ? " (จำเป็น)" : " (ไม่บังคับ)"), answer)) : null,
-        add),
-      h("div", { className: "card glass" }, h("h3", { textContent: "รายละเอียดสินค้า" }), h("div", { className: "pre", textContent: p.desc }))];
+        h("h2", { textContent: p.name }), h("div", { className: "price big", textContent: range })),
+      h("div", { className: "card glass" }, h("h3", { textContent: "รายละเอียดสินค้า" }), h("div", { className: "pre", textContent: p.desc })),
+      h("div", { className: "buybar" }, h("button", { type: "button", className: "pill wide", disabled: allOut || !db.set.open, textContent: allOut ? "สินค้าหมด" : db.set.open ? "เลือกตัวเลือก / ใส่ตะกร้า" : "ร้านปิดรับออเดอร์", onclick: open })),
+      sheet];
   },
   cart() {
     const lines = cartLines();
@@ -459,11 +476,7 @@ const PAGES = {
     const info = h("textarea", { rows: 4, placeholder: db.set.infoPlaceholder, maxLength: 600, value: payDraft.info || "", oninput: () => keep() });
     const file = h("input", { type: "file", accept: "image/*", onchange: async () => { if (!file.files[0]) return; try { slip = await shrink(file.files[0], 1400); preview.src = slip; preview.hidden = false; slipSet(slip); } catch { toast("เปิดรูปนี้ไม่ได้"); } } });
     return [back("summary"), h("h2", { textContent: "ชำระเงิน " + baht(grand(snapshot(lines))) }),
-      db.set.banks.map((b) => h("div", { className: "card glass bank" }, bankEmoji(b.bank) ? h("span", { className: "bem", textContent: bankEmoji(b.bank) }) : null,
-        h("div", { className: "grow" }, h("div", { className: "mute", textContent: b.bank }), h("b", { className: "acct", textContent: b.account }), h("div", { className: "mute", textContent: b.owner ? "ชื่อบัญชี " + b.owner : "" })),
-        b.account.replace(/\D/g, "").length >= 6 ? btn("คัดลอก", () => copy(b.account.replace(/\D/g, "")), "ghost small") : b.account.trim() ? btn("คัดลอก", () => copy(b.account.trim()), "ghost small") : null)),
-      db.set.payExtras.map((x) => h("div", { className: "card glass bank" }, h("div", { className: "grow" }, x.title ? h("div", { className: "mute", textContent: x.title }) : null, h("b", { className: "bigtext pre", textContent: x.text })), btn("คัดลอก", () => copy(x.text), "ghost small"))),
-      db.set.slipCopy ? h("div", { className: "card glass bank" }, h("div", { className: "grow" }, h("div", { className: "mute pre", textContent: db.set.slipNote || "ข้อความสำหรับใส่ในโน้ตสลิป" }), h("b", { className: "bigtext pre", textContent: db.set.slipCopy })), btn("คัดลอก", () => copy(db.set.slipCopy), "ghost small")) : db.set.slipNote ? h("p", { className: "mute pre center", textContent: db.set.slipNote }) : null,
+      payInfo(),
       qrCard(grand(snapshot(lines))),
       needShip ? h("div", { className: "card glass" }, h("label", { textContent: "ที่อยู่จัดส่ง" }), address, h("p", { className: "mute", textContent: "รวมค่าส่ง " + baht(shipping(snapshot(lines))) + " แล้ว" })) : null,
       db.set.terms ? h("div", { className: "card glass" }, h("details", {}, h("summary", { textContent: "เงื่อนไขร้านและการใช้ข้อมูล" }), h("div", { className: "pre", textContent: db.set.terms })), h("label", { className: "check" }, agree, "ยอมรับเงื่อนไข")) : null,
@@ -802,13 +815,13 @@ function receipt(order) {
   return c.toDataURL("image/png");
 }
 // ข้อความ QR พร้อมเพย์ตามมาตรฐาน EMV (เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก)
-function promptpayPayload(id, amount) {
+function promptpayPayload(id, amount = 0) {
   const d = id.replace(/[\s-]/g, "");
   const phone = /^0\d{9}$/.test(d);
   if (!phone && !/^\d{13}$/.test(d)) return null;
   const f = (tag, v) => tag + String(v.length).padStart(2, "0") + v;
   const account = f("00", "A000000677010111") + (phone ? f("01", "0066" + d.slice(1)) : f("02", d));
-  const data = f("00", "01") + f("01", "12") + f("29", account) + f("58", "TH") + f("53", "764") + f("54", amount.toFixed(2)) + "6304";
+  const data = f("00", "01") + f("01", amount > 0 ? "12" : "11") + f("29", account) + f("58", "TH") + f("53", "764") + (amount > 0 ? f("54", amount.toFixed(2)) : "") + "6304";
   let crc = 0xffff;
   for (const ch of data) {
     crc ^= ch.charCodeAt(0) << 8;
@@ -816,14 +829,22 @@ function promptpayPayload(id, amount) {
   }
   return data + crc.toString(16).toUpperCase().padStart(4, "0");
 }
+function payInfo() {
+  return [
+      db.set.banks.map((b) => h("div", { className: "card glass bank" }, bankEmoji(b.bank) ? h("span", { className: "bem", textContent: bankEmoji(b.bank) }) : null,
+        h("div", { className: "grow" }, h("div", { className: "mute", textContent: b.bank }), h("b", { className: "acct", textContent: b.account }), h("div", { className: "mute", textContent: b.owner ? "ชื่อบัญชี " + b.owner : "" })),
+        b.account.replace(/\D/g, "").length >= 6 ? btn("คัดลอก", () => copy(b.account.replace(/\D/g, "")), "ghost small") : b.account.trim() ? btn("คัดลอก", () => copy(b.account.trim()), "ghost small") : null)),
+      db.set.payExtras.map((x) => h("div", { className: "card glass bank" }, h("div", { className: "grow" }, x.title ? h("div", { className: "mute", textContent: x.title }) : null, h("b", { className: "bigtext pre", textContent: x.text })), btn("คัดลอก", () => copy(x.text), "ghost small"))),
+      db.set.slipCopy ? h("div", { className: "card glass bank" }, h("div", { className: "grow" }, h("div", { className: "mute pre", textContent: db.set.slipNote || "ข้อความสำหรับใส่ในโน้ตสลิป" }), h("b", { className: "bigtext pre", textContent: db.set.slipCopy })), btn("คัดลอก", () => copy(db.set.slipCopy), "ghost small")) : db.set.slipNote ? h("p", { className: "mute pre center", textContent: db.set.slipNote }) : null];
+}
 function qrCard(amount) {
-  const payload = amount > 0 ? promptpayPayload(db.set.promptpay, amount) : null;
+  const payload = db.set.promptpay ? promptpayPayload(db.set.promptpay, amount) : null;
   let src = db.set.qr;
   if (payload && window.qrcode) {
     const q = window.qrcode(0, "M"); q.addData(payload); q.make();
     src = q.createDataURL(8, 32);
   }
-  return h("div", { className: "card glass center" }, h("h3", { textContent: "สแกนจ่าย " + baht(amount) }),
+  return h("div", { className: "card glass center" }, h("h3", { textContent: amount > 0 ? "สแกนจ่าย " + baht(amount) : "QR รับเงินของร้าน" }),
     src ? [h("img", { src, className: "qr", alt: "QR รับเงิน" }), h("p", {}, btn("บันทึก QR", () => saveImage(src, "solene-qr.png"))),
       h("p", { className: "mute", textContent: payload && window.qrcode ? "QR พร้อมเพย์ใส่ยอดให้แล้ว ตรวจชื่อผู้รับในแอปธนาคารก่อนโอน" : "ตรวจชื่อผู้รับและยอดเงินก่อนโอน" })]
       : h("p", { className: "box mute", textContent: "ยังไม่ได้ตั้งค่า QR: ใส่เบอร์พร้อมเพย์ หรืออัปโหลดรูป QR ที่ หลังร้าน > ตั้งค่า" }));
@@ -912,7 +933,8 @@ function orderCard(o) {
   const missing = o.items.some((i) => !i.sent && (i.mode === "instant" || (i.mode === "paid" && paid)));
   const quick = [o.status === 0 ? btn("✓ " + db.set.statuses[1], () => setStatus(o, 1), "pill") : null,
     o.status === 1 || o.status === 2 ? btn("✓ " + db.set.statuses[3], () => setStatus(o, 3), "pill") : null,
-    o.status !== 4 ? danger(db.set.statuses[4], () => setStatus(o, 4)) : null];
+    o.status !== 4 ? danger(db.set.statuses[4], () => setStatus(o, 4)) : null,
+    o.status !== 4 ? danger("ยกเลิกและลบทิ้ง", () => removeOrders([o], true)) : danger("ลบออเดอร์นี้ทิ้ง", () => removeOrders([o]))];
   const reply = () => db.set.replyText.replaceAll("{เลข}", o.no).replaceAll("{ยอด}", baht(o.total)).replaceAll("{สถานะ}", db.set.statuses[o.status]);
   return h("div", { className: "card glass" }, h("b", { textContent: o.no }),
     twin ? h("div", { className: "warn", textContent: `⚠ สลิปรูปเดียวกับออเดอร์ ${twin.no} ตรวจยอดเงินเข้าให้ดี` }) : null,
@@ -931,6 +953,16 @@ function orderCard(o) {
     o.address ? [h("div", { className: "box pre", textContent: "ที่อยู่จัดส่ง:\n" + o.address }), btn("คัดลอกที่อยู่", () => copy(o.address)), field("เลขพัสดุ", o, "tracking", { maxLength: 40 }), btn("บันทึกเลขพัสดุ", () => saveOrder(o))] : null,
     btn("คัดลอกข้อความตอบลูกค้า", () => copy(reply())), o.items.filter((i) => i.sent).map((i) => h("div", { className: "box pre mute", textContent: `ส่งแล้ว (${i.name}):\n${i.sent}` })),
     field("ข้อความถึงลูกค้า (เช่น เลขพัสดุ ลิงก์ไฟล์)", o, "note", { rows: 2 }), btn("บันทึกข้อความ", () => saveOrder(o)));
+}
+function removeOrders(list, cancel) {
+  run(async () => {
+    for (const o of list) {
+      if (cancel) check_(await sb.rpc("set_status", { p_no: o.no, p_status: 4 }));
+      if (o.slip) { try { await sb.storage.from("slips").remove([o.slip]); } catch {} }
+      check_(await sb.from("orders").delete().eq("no", o.no));
+    }
+    await loadOrders(); await loadStock();
+  }, "ลบออเดอร์แล้ว");
 }
 function setStatus(o, status) {
   run(async () => { check_(await sb.rpc("set_status", { p_no: o.no, p_status: status })); await loadOrders(); await loadStock(); }, "เปลี่ยนสถานะแล้ว");
@@ -1010,6 +1042,7 @@ const OWNER = {
     const low = lowStock();
     return [h("div", { className: "card glass" }, h("h3", { textContent: "สิ่งที่ต้องทำ" }),
         h("div", { className: "tabs" }, [0, 1, 2].map((i) => btn(`${db.set.statuses[i]} ${count(i)}`, () => { filter.value = String(i); search.value = ""; show(); }))),
+        count(4) ? danger(`ลบออเดอร์ที่ยกเลิกทั้งหมด (${count(4)})`, () => removeOrders(db.orders.filter((o) => o.status === 4))) : null,
         low.map((t) => h("div", { className: "warn", textContent: t }))),
       expiryCard(),
       search, filter, list];
