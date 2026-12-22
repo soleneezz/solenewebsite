@@ -107,8 +107,8 @@ const DEFAULTS = {
   lowStock: 3, replyText: "ร้านได้รับออเดอร์ {เลข} ยอด {ยอด} แล้วน้า\nสถานะ: {สถานะ}\nขอบคุณที่อุดหนุนค่ะ ♡",
   statuses: ["รอตรวจสลิป", "รับเงินแล้ว", "กำลังเตรียมของ", "ส่งของแล้ว", "ยกเลิก"],
 };
-const SUPABASE_URL = "https://qeqmbfltmesarujgdnhh.supabase.co";
-const SUPABASE_KEY = "sb_publishable_0Xiylx2hwfzh0vRfAOwo5A_CIa4bWr9";
+const SUPABASE_URL = "https://gnlzwvaruvbmymwgrepc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_MPfcBhE0duJoYVT-PnGhIg_wOvxTxjD";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const KEY = "solene-v1";
 let local = {};
